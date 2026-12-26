@@ -48,7 +48,7 @@ POST_TEMPLATE = (
 
 MAX_ATTEMPTS = 3            # give up on a sale after this many failed posts
 SEEN_CAP = 300              # how many signatures to remember
-MAX_POSTS_PER_RUN = int(os.environ.get("MAX_POSTS_PER_RUN", "10"))  # flood guard
+MAX_POSTS_PER_RUN = int(os.environ.get("MAX_POSTS_PER_RUN", "25"))  # per-run batch cap; extras queue for next run
 LOOKBACK_SECS = 3600        # also consider unseen sales up to 1h older than the last posted one
 SECONDS_BETWEEN_POSTS = 3
 X_IMAGE_LIMIT = 5 * 1024 * 1024   # X: tweet_image max 5 MB
@@ -296,13 +296,9 @@ def main():
            and ((s.get("blockTime") or 0) >= cutoff or s["signature"] in st["attempts"])]
 
     if len(new) > args.max:
-        skipped = new[:-args.max]
-        log(f"warn: {len(new)} new sales; flood guard posts only the newest {args.max} "
-            f"and skips {len(skipped)} older ones")
-        if not dry:
-            for s in skipped:
-                mark_seen(st, s)
-        new = new[-args.max:]
+        log(f"info: {len(new)} new sales; posting oldest {args.max} now and leaving "
+            f"{len(new) - args.max} queued for the next run")
+        new = new[:args.max]
 
     if not new:
         log("no new sales")
